@@ -293,10 +293,29 @@ arguments, please run:
 
   ros2 launch visp_tk_tutorials apriltag_tracker_live_rs2_launch.py --show-args
 
-If nothing appears on screen, it may mean that the ``realsense_camera`` package changed the names of
-the topic on which are published the data. Please run ``ros2 topic list`` and ``ros2 topic info -v /<camera_topic>``
-to check if the ``realsense_camera`` publisher and the ``tracker_rbt`` subscriber are both listed.
-If not, please change the topic names accordingly.
+If no image is received
++++++++++++++++++++++++
+
+The launch file starts the ``realsense2_camera`` driver and the tracker, and the tracker subscribes to the topics
+given by the ``*_topic_name`` launch arguments, which default to ``/camera/camera/...``. If the driver publishes on
+other topics, the tracker waits for images that never come and nothing is displayed, without any error.
+
+Depending on its version and on how it was built, ``realsense2_camera`` publishes either under the namespace and the
+name of the node (``/camera/camera/color/...``) or under its namespace only (``/camera/color/...``), as the 4.54.1
+version installed on some robots does. To check it, while the launch file is running:
+
+.. code-block:: shell
+
+  ros2 topic info -v /camera/camera/color/image_raw
+
+If ``tracker_apriltag`` is the only node listed, with no publisher, look for the topics the driver publishes with
+``ros2 topic list`` and give them to the launch file. For a driver that publishes under ``/camera/...``:
+
+.. code-block:: shell
+
+  ros2 launch visp_tk_tutorials apriltag_tracker_live_rs2_launch.py \
+    rgb_image_topic_name:=/camera/color/image_raw \
+    rgb_camera_info_topic_name:=/camera/color/camera_info
 
 Code explanation
 ++++++++++++++++
