@@ -68,6 +68,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#id4">Purpose of this tutorial</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id5">How to launch it</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#tracking-another-object-with-the-camera">Tracking another object with the camera</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#if-no-image-is-received">If no image is received</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#using-another-configuration-file-with-the-camera">Using another configuration file with the camera</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id6">Code explanation</a></li>
 </ul>
@@ -1171,10 +1172,27 @@ one of the RBT model.</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>ros2<span class="w"> </span>launch<span class="w"> </span>visp_tk_tutorials<span class="w"> </span>mbt_castle_live_rs2_json_launch.py
 </pre></div>
 </div>
-<p>If nothing appears on screen, it may mean that the <code class="docutils literal notranslate"><span class="pre">realsense_camera</span></code> package changed the names of
-the topic on which are published the data. Please run <code class="docutils literal notranslate"><span class="pre">ros2</span> <span class="pre">topic</span> <span class="pre">list</span></code> and <code class="docutils literal notranslate"><span class="pre">ros2</span> <span class="pre">topic</span> <span class="pre">info</span> <span class="pre">-v</span> <span class="pre">/&lt;camera_topic&gt;</span></code>
-to check if the <code class="docutils literal notranslate"><span class="pre">realsense_camera</span></code> publisher and the <code class="docutils literal notranslate"><span class="pre">mbt_node</span></code> subscriber are both listed.
-If not, please change the topic names accordingly.</p>
+</section>
+<section id="if-no-image-is-received">
+<h3>If no image is received<a class="headerlink" href="#if-no-image-is-received" title="Link to this heading"></a></h3>
+<p>The launch file starts the <code class="docutils literal notranslate"><span class="pre">realsense2_camera</span></code> driver and the tracker, and the tracker subscribes to the topics
+given by the <code class="docutils literal notranslate"><span class="pre">*_topic_name</span></code> launch arguments, which default to <code class="docutils literal notranslate"><span class="pre">/camera/camera/...</span></code>. If the driver publishes on
+other topics, the tracker waits for images that never come and nothing is displayed, without any error.</p>
+<p>Depending on its version and on how it was built, <code class="docutils literal notranslate"><span class="pre">realsense2_camera</span></code> publishes either under the namespace and the
+name of the node (<code class="docutils literal notranslate"><span class="pre">/camera/camera/color/...</span></code>) or under its namespace only (<code class="docutils literal notranslate"><span class="pre">/camera/color/...</span></code>), as the 4.54.1
+version installed on some robots does. To check it, while the launch file is running:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>ros2<span class="w"> </span>topic<span class="w"> </span>info<span class="w"> </span>-v<span class="w"> </span>/camera/camera/color/image_raw
+</pre></div>
+</div>
+<p>If <code class="docutils literal notranslate"><span class="pre">mbt_node</span></code> is the only node listed, with no publisher, look for the topics the driver publishes with
+<code class="docutils literal notranslate"><span class="pre">ros2</span> <span class="pre">topic</span> <span class="pre">list</span></code> and give them to the launch file. For a driver that publishes under <code class="docutils literal notranslate"><span class="pre">/camera/...</span></code>:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>ros2<span class="w"> </span>launch<span class="w"> </span>visp_tk_tutorials<span class="w"> </span>mbt_teabox_live_rs2_json_launch.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>rgb_image_topic_name:<span class="o">=</span>/camera/color/image_raw<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>rgb_camera_info_topic_name:<span class="o">=</span>/camera/color/camera_info<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>depth_image_topic_name:<span class="o">=</span>/camera/depth/image_rect_raw<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>depth_camera_info_topic_name:<span class="o">=</span>/camera/depth/camera_info
+</pre></div>
+</div>
 </section>
 <section id="using-another-configuration-file-with-the-camera">
 <h3>Using another configuration file with the camera<a class="headerlink" href="#using-another-configuration-file-with-the-camera" title="Link to this heading"></a></h3>
