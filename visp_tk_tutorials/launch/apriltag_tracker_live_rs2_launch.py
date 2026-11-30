@@ -47,6 +47,16 @@ def generate_launch_description():
             description="Display the detected tags in a ViSP window",
         ),
         DeclareLaunchArgument(
+            "rgb_image_topic_name",
+            default_value="/camera/camera/color/image_raw",
+            description="Name of the color image topic.",
+        ),
+        DeclareLaunchArgument(
+            "rgb_camera_info_topic_name",
+            default_value="/camera/camera/color/camera_info",
+            description="Name of the color camera info topic.",
+        ),
+        DeclareLaunchArgument(
             "frame_size_ratio",
             description="Length of the axes of the displayed object frame, as a fraction of the object diameter (diagonal of the bounding box of the model, or of the tag). The axes are never shorter than 30 pixels.",
             default_value="0.3"
@@ -103,8 +113,8 @@ def generate_launch_description():
         name="tracker_apriltag",
         parameters=[
             {
-                "rgb_image_topic_name": "/camera/camera/color/image_raw",
-                "rgb_camera_info_topic_name": "/camera/camera/color/camera_info",
+                "rgb_image_topic_name": LaunchConfiguration("rgb_image_topic_name"),
+                "rgb_camera_info_topic_name": LaunchConfiguration("rgb_camera_info_topic_name"),
                 "tag_family": LaunchConfiguration("tag_family"),
                 "tag_size_keys": LaunchConfiguration("tag_size_keys"),
                 "tag_size_values": LaunchConfiguration("tag_size_values"),
