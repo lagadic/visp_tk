@@ -36,32 +36,41 @@ find_package(ament_cmake REQUIRED)
 
 find_package(geometry_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(rclcpp_components REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(visp_common REQUIRED)
 find_package(VISP 3.7 REQUIRED COMPONENTS visp_core visp_io)
 
-add_executable(sequence_player_node
-  src/sequence_player.cpp
+add_library(sequence_player_component SHARED
   src/SequencePlayer.cpp
 )
 
-target_include_directories(sequence_player_node PUBLIC
+target_include_directories(sequence_player_component PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
   "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>"
 )
 
-target_link_libraries(sequence_player_node PUBLIC
+target_link_libraries(sequence_player_component PUBLIC
   ${geometry_msgs_TARGETS}
   ${rclcpp_TARGETS}
+  ${rclcpp_components_TARGETS}
   ${sensor_msgs_TARGETS}
   ${visp_common_TARGETS}
   ${VISP_LIBRARIES}
 )
 
+rclcpp_components_register_node(
+    sequence_player_component
+    PLUGIN "visp_tk_tutorials::SequencePlayer"
+    EXECUTABLE sequence_player
+)
+
 install(
-  TARGETS
-  sequence_player_node
-  DESTINATION lib/${PROJECT_NAME}
+  TARGETS sequence_player_component
+  EXPORT export_sequence_player_component
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin
 )
 
 #
