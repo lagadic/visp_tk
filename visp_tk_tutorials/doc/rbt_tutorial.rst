@@ -182,7 +182,7 @@ Then, we chose the object model that will be used by the RBT node from the ``obj
   :start-at: ## [Handling tracked object]
   :end-before: ## [Sequence player]
 
-Then, we create a node that will play the sequence, publishing the images, camera info and initial pose:
+Then, we create a composable node that will play the sequence, publishing the images, camera info and initial pose:
 
 .. literalinclude:: /_code/launch/rbt_bag_launch.py
   :language: python
@@ -190,15 +190,24 @@ Then, we create a node that will play the sequence, publishing the images, camer
   :start-at: ## [Sequence player]
   :end-before: ## [RBT tracker node]
 
-Then, we instanciate the ``visp_rbt`` node, using the dictionnary that we previously filled:
+Then, we instanciate the ``visp_rbt`` composable node, using the dictionnary that we previously filled:
 
 .. literalinclude:: /_code/launch/rbt_bag_launch.py
   :language: python
   :lineno-match:
   :start-at: ## [RBT tracker node]
+  :end-before: ## [Nodes container]
+
+Then, we instanciate the ``component_container`` of the ``rclcpp_components`` package to contain the composable nodes.
+It permits to use intra-process communication between the nodes:
+
+.. literalinclude:: /_code/launch/rbt_bag_launch.py
+  :language: python
+  :lineno-match:
+  :start-at: ## [Nodes container]
   :end-before: ## [Shutdown-event handler]
 
-Finally, we ask to shutdown the whole launch file when the ``visp_rbt`` node dies:
+Finally, we ask to shutdown the whole launch file when the ``component_container`` dies:
 
 .. literalinclude:: /_code/launch/rbt_bag_launch.py
   :language: python

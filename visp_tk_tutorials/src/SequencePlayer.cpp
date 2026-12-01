@@ -7,8 +7,8 @@ namespace visp_tk_tutorials
 using namespace VISP_NAMESPACE_NAME;
 #endif
 
-SequencePlayer::SequencePlayer(const std::string &name)
-  : rclcpp::Node(name)
+SequencePlayer::SequencePlayer(const rclcpp::NodeOptions &options)
+  : rclcpp::Node("sequence_player", options)
 {
 //////////////////////////////////////////////////////////////////////
   //                        ROS2 PARAMETERS                           //
@@ -83,6 +83,11 @@ SequencePlayer::SequencePlayer(const std::string &name)
     std::chrono::milliseconds(30),
     std::bind(&SequencePlayer::periodic_publication, this));
 
+  // In a container, nobody calls init(): call it here. Calling the virtual methods is safe since the most derived
+  // object is fully constructed. An exception is reported by the container as a failure to load the component.
+  if (!init()) {
+    throw std::runtime_error("SequencePlayer initialization failed");
+  }
 }
 
 bool SequencePlayer::init()
@@ -119,7 +124,7 @@ bool SequencePlayer::init()
     return false;
   }
 
-  auto qos_poses_pub = rclcpp::QoS(rclcpp::KeepLast(5)).best_effort().transient_local();
+  auto qos_poses_pub = rclcpp::QoS(rclcpp::KeepLast(5)).reliable().durability_volatile();
   m_init_pose_pub = this->create_publisher<geometry_msgs::msg::PoseStamped>(m_init_pose_topic_name.as_string(), qos_poses_pub);
 
   // The images (640x480 RGBA, about 1.2 MB each) are fragmented by DDS: with best_effort, an image is dropped as soon as
@@ -260,3 +265,6 @@ void SequencePlayer::periodic_publication()
   m_init_pose_pub->publish(m_initial_pose);
 }
 }
+
+#include <rclcpp_components/register_node_macro.hpp>
+RCLCPP_COMPONENTS_REGISTER_NODE(visp_tk_tutorials::SequencePlayer)
