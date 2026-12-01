@@ -1,3 +1,18 @@
+"""
+Track an object with the RBT, a sequence player and the tracker being loaded as components
+in the same (single-threaded) container with intra-process communication enabled.
+
+Images are thus passed from the driver to the tracker without going through DDS, which permits to
+run at the camera frame rate even with 640x480 images.
+
+The container must be single-threaded (component_container): the Panda3D OpenGL context and the
+ViSP X11 displays used by the tracker must always be used from the thread that created them, which a
+multi-threaded executor does not guarantee. Blocking calls of the tracker (e.g. initialization by click)
+do not stall the camera, since the RealSense driver publishes its frames from librealsense threads.
+"""
+
+import os
+from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable, RegisterEventHandler, EmitEvent, LogInfo , OpaqueFunction
 from launch.events import Shutdown
@@ -5,7 +20,8 @@ from launch.event_handlers import (
     OnProcessExit
 )
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
-from launch_ros.actions import Node
+from launch_ros.actions import ComposableNodeContainer
+from launch_ros.descriptions import ComposableNode
 from launch_ros.substitutions import FindPackageShare
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -18,7 +34,6 @@ def handle_object_parameter(context):
   depth_image_topic_name = LaunchConfiguration("depth_image_topic_name")
   display_nb_frames_skipped = LaunchConfiguration("display_nb_frames_skipped")
   headless_mode = LaunchConfiguration("headless_mode")
-  init_file = LaunchConfiguration("init_file")
   init_method = LaunchConfiguration("init_method")
   init_topic  = LaunchConfiguration("init_topic")
   rgb_camera_info_topic_name = LaunchConfiguration("rgb_camera_info_topic_name")
@@ -27,6 +42,7 @@ def handle_object_parameter(context):
   stream_qos_durability = LaunchConfiguration("stream_qos_durability")
   stream_qos_reliability = LaunchConfiguration("stream_qos_reliability")
   z_factor = LaunchConfiguration("z_factor")
+  log_level = LaunchConfiguration("log_level")
   ## [Handling tracked object]
   object_name = LaunchConfiguration("object_name").perform(context)
   if object_name == "dragon":
@@ -37,17 +53,15 @@ def handle_object_parameter(context):
        model_file = "package://visp_tk_tutorials/config/rbt/models/stomach/stomach.obj"
   else:
      raise RuntimeError(f"Unexpected object_name {object_name}")
+  init_file = "package://visp_tk_tutorials/config/rbt/models/" + object_name + "/" + object_name + ".init"
   ## [Sequence player]
   sequence_folder = PathJoinSubstitution(
       [FindPackageShare("visp_tk_tutorials"), "sequence"]
   )
-  sequence_player = Node(
+  sequence_player = ComposableNode(
       package='visp_tk_tutorials',
-      # namespace="rbt_ns",
-      executable='sequence_player_node',
+      plugin='visp_tk_tutorials::SequencePlayer',
       name='sequence_player',
-      output='screen',
-      emulate_tty=True,
       parameters=[
           {'sequence_path' : sequence_folder},
           {'object_name': object_name},
@@ -56,40 +70,50 @@ def handle_object_parameter(context):
           {'rgb_image_topic_name':rgb_image_topic_name},
           {'rgb_camera_info_topic_name':rgb_camera_info_topic_name},
           {'init_pose_topic_name': init_pose_topic_name}
-      ]
+      ],
+      extra_arguments=[{'use_intra_process_comms': True}],
     )
   ## [RBT tracker node]
-  rbt_node = Node(
-      package='visp_rbt',
-      # namespace="rbt_ns",
-      executable='visp_rbt_node',
-      name='tracker_rbt',
-      output='screen',
-      emulate_tty=True,
-      parameters=[
-          {'config_file' : config_file},
-          {'depth_camera_info_topic_name' : depth_camera_info_topic_name},
-          {'depth_image_topic_name' : depth_image_topic_name},
-          {'display_nb_frames_skipped' : display_nb_frames_skipped},
-          {'headless_mode' : headless_mode},
-          {'init_file' : init_file},
-          {'init_method' : init_method},
-          {'init_topic' : init_topic},
-          {'model_file': model_file},
-          {'rgb_camera_info_topic_name' : rgb_camera_info_topic_name},
-          {'rgb_image_topic_name' : rgb_image_topic_name},
-          {'stream_qos_depth' : stream_qos_depth},
-          {'stream_qos_durability' : stream_qos_durability},
-          {'stream_qos_reliability' : stream_qos_reliability},
-          {'z_factor' : z_factor},
-          {'frame_size_ratio': ParameterValue(LaunchConfiguration('frame_size_ratio'), value_type=float)},
-          {'frame_thickness': ParameterValue(LaunchConfiguration('frame_thickness'), value_type=int)}
-      ]
-  )
+  rbt = ComposableNode(
+        package='visp_rbt',
+        plugin='visp_rbt::RBTTracker',
+        name='tracker_rbt',
+        parameters=[
+            {'config_file': config_file},
+            {'depth_camera_info_topic_name': depth_camera_info_topic_name},
+            {'depth_image_topic_name': depth_image_topic_name},
+            {'display_nb_frames_skipped': display_nb_frames_skipped},
+            {'headless_mode': headless_mode},
+            {'init_file': init_file},
+            {'init_method': init_method},
+            {'init_topic': init_topic},
+            {'model_file': model_file},
+            {'rgb_camera_info_topic_name': rgb_camera_info_topic_name},
+            {'rgb_image_topic_name': rgb_image_topic_name},
+            {'stream_qos_depth': stream_qos_depth},
+            {'stream_qos_durability': stream_qos_durability},
+            {'stream_qos_reliability': stream_qos_reliability},
+            {'z_factor': z_factor},
+            {'frame_size_ratio': ParameterValue(LaunchConfiguration('frame_size_ratio'), value_type=float)},
+            {'frame_thickness': ParameterValue(LaunchConfiguration('frame_thickness'), value_type=int)},
+        ],
+        # No extra_arguments: the tracker enables intra-process on its image subscriptions only
+    )
+  ## [Nodes container]
+  container = ComposableNodeContainer(
+        name='rbt_container',
+        namespace='',
+        package='rclcpp_components',
+        executable='component_container',  # Must be single-threaded, see above
+        composable_node_descriptions=[sequence_player, rbt],
+        ros_arguments=['--log-level', ['tracker_rbt:=', log_level]],
+        output='screen',
+        emulate_tty=True,
+    )
   ## [Shutdown-event handler]
   shutdown_handler = RegisterEventHandler(
           OnProcessExit(
-              target_action=rbt_node,
+              target_action=container,
               on_exit=[
                   LogInfo(msg=("The tracking node was closed, turning off the launch file")),
                   EmitEvent(event=Shutdown(
@@ -98,7 +122,7 @@ def handle_object_parameter(context):
           )
       )
   ## [Returning launch description items]
-  return [sequence_player, rbt_node, shutdown_handler]
+  return [container, shutdown_handler]
 
 def generate_launch_description():
     ## [Declaring launch arguments]
@@ -135,19 +159,6 @@ def generate_launch_description():
             "headless_mode",
             description = "If True, the node will not display anything, expecting that another takes in charge the GUI.",
             default_value="False"
-        ),
-        DeclareLaunchArgument(
-            'init_file',
-            description="Absolute path towards the `.init` file that indicates the clicks location to initialize the RBT",
-            default_value=PathJoinSubstitution(
-              [
-                FindPackageShare('visp_tk_tutorials'),
-                'config',
-                'rbt',
-                'models',
-                'dragon',
-                'dragon.init'
-              ])
         ),
         DeclareLaunchArgument(
             "init_method",
@@ -198,6 +209,11 @@ def generate_launch_description():
             "frame_thickness",
             description="Thickness, in pixels, of the axes of the displayed object frame.",
             default_value="2"
+        ),
+      DeclareLaunchArgument(
+            "log_level",
+            description="Log level of the tracker (debug, info, warn, error). debug shows the tracking time and the pose at each frame.",
+            default_value="info"
         ),
       ## [Sequence-player arguments]
       DeclareLaunchArgument(
