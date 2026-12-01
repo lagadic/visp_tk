@@ -37,6 +37,7 @@ find_package(ament_cmake REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
+find_package(rosbag2_transport REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(visp_common REQUIRED)
 find_package(VISP 3.7 REQUIRED COMPONENTS visp_core visp_io)
@@ -68,6 +69,39 @@ rclcpp_components_register_node(
 install(
   TARGETS sequence_player_component
   EXPORT export_sequence_player_component
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin
+)
+
+add_library(rosbag2_player_component SHARED
+  src/Rosbag2Player.cpp
+)
+
+target_include_directories(rosbag2_player_component PUBLIC
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+  "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>"
+)
+
+target_link_libraries(rosbag2_player_component PUBLIC
+  ${geometry_msgs_TARGETS}
+  ${rclcpp_TARGETS}
+  ${rclcpp_components_TARGETS}
+  ${rosbag2_transport_TARGETS}
+  ${sensor_msgs_TARGETS}
+  ${visp_common_TARGETS}
+  ${VISP_LIBRARIES}
+)
+
+rclcpp_components_register_node(
+    rosbag2_player_component
+    PLUGIN "visp_tk_tutorials::Rosbag2Player"
+    EXECUTABLE rosbag2_player
+)
+
+install(
+  TARGETS rosbag2_player_component
+  EXPORT export_rosbag2_player_component
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin

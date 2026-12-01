@@ -99,13 +99,13 @@ def generate_launch_description():
 
     # rosbag2 player as a component, equivalent to `ros2 bag play --loop <bag_folder>`
     bag_player = ComposableNode(
-        package="rosbag2_transport",
-        plugin="rosbag2_transport::Player",
+        package="visp_tk_tutorials",
+        plugin="visp_tk_tutorials::Rosbag2Player",
         name="player",
         parameters=[{
-            "storage.uri": bag_folder,
-            "play.loop": True,
-            "play.disable_keyboard_controls": True,
+            "rosbag_path": bag_folder,
+            "rgb_camera_info_topic_name": LaunchConfiguration("rgb_camera_info_topic_name"),
+            "rgb_image_topic_name": LaunchConfiguration("rgb_image_topic_name")
         }],
         extra_arguments=[{'use_intra_process_comms': True}]
     )
