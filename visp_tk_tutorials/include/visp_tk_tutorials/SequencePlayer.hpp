@@ -56,7 +56,7 @@ class SequencePlayer : public rclcpp::Node
 {
 public:
 
-  SequencePlayer(const std::string &name);
+  SequencePlayer(const rclcpp::NodeOptions &options);
 
   bool init();
 

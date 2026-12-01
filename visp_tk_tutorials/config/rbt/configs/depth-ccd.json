@@ -17,9 +17,10 @@
       "reusePreviousPoints": true
     }
   },
+  "drift": {
+    "type": "probabilistic"
+  },
   "features": [
-    
-
     {
       "type": "depth",
       "weight": {
@@ -29,7 +30,6 @@
         "slopePower": 4,
         "increasing": true
       },
-    
       "useMask": true,
       "minMaskConfidence": 0.5,
       "step": 1,
@@ -48,7 +48,5 @@
         "min_h": 16
       }
     }
-
-
   ]
 }

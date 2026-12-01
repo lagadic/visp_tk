@@ -24,6 +24,13 @@
 
 #include <visp_apriltag/AprilTagTracker.hpp>
 
+#include <cmath>
+
+#include <chrono>
+#include <stdexcept>
+
+#include <rclcpp_components/register_node_macro.hpp>
+
 #if VISP_VERSION_INT <= VP_VERSION_INT(3, 7, 0)
 namespace
 {
@@ -156,25 +163,25 @@ void fromImagePoint(const vpImagePoint &ip, vision_msgs::msg::Point2D &out)
   out.y = ip.get_v();
 }
 
-AprilTagTracker::AprilTagTracker(const std::string &node_name)
-  : visp_tracker_common::BaseTracker(node_name, true)
+AprilTagTracker::AprilTagTracker(const std::string &node_name, const rclcpp::NodeOptions &options)
+  : visp_tracker_common::BaseTracker(node_name, true, options)
 {
   //////////////////////////////////////////////////////////////////////
   //                        ROS2 PARAMETERS                           //
   //////////////////////////////////////////////////////////////////////
-  auto tag_size_value_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto tag_size_value_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   tag_size_value_param_desc.description = "This parameter indicates the size of the tag, expressed in meters. See https://visp-doc.inria.fr/doxygen/visp-daily/classvpDetectorAprilTag.html for more information";
   this->declare_parameter<std::vector<double>>("tag_size_values", std::vector<double>(), tag_size_value_param_desc);
 
-  auto tag_size_key_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto tag_size_key_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   tag_size_key_param_desc.description = "This parameter indicates the ID associated to the size of the tag. ID -1 is a special case that means 'any ID that is not explicitly listed in the map'";
   this->declare_parameter<std::vector<int64_t>>("tag_size_keys", std::vector<int64_t>(), tag_size_key_param_desc);
 
-  auto id_pub_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto id_pub_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   id_pub_param_desc.description = "If set, the ID of the tag whose pose must be published on the pose topic.";
   this->declare_parameter<int>("id_published", -1, id_pub_param_desc);
 
-  auto tag_family_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto tag_family_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
 #if VISP_VERSION_INT > VP_VERSION_INT(3, 7, 0)
   tag_family_param_desc.description = "This parameter indicates the family of the tag. Available families are " + vpDetectorAprilTag::getAvailableTagFamily();
 #else
@@ -182,7 +189,7 @@ AprilTagTracker::AprilTagTracker(const std::string &node_name)
 #endif
   this->declare_parameter<std::string>("tag_family", "", tag_family_param_desc);
 
-  auto pose_method_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto pose_method_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
 #if VISP_VERSION_INT > VP_VERSION_INT(3, 7, 0)
   pose_method_param_desc.description = "This parameter indicates the pose estimation to use when a tag is detected. Available methods are " + vpDetectorAprilTag::getAvailablePoseMethod();
 #else
@@ -190,15 +197,15 @@ AprilTagTracker::AprilTagTracker(const std::string &node_name)
 #endif
   this->declare_parameter<std::string>("pose_method", "", pose_method_param_desc);
 
-  auto detection_margin_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto detection_margin_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   detection_margin_param_desc.description = "This parameter indicates the detection margin threshold. Setting -1 deactivate the feature. See https://visp-doc.inria.fr/doxygen/visp-daily/classvpDetectorAprilTag.html for more information";
   this->declare_parameter<double>("detection_margin_thresh", -1.0, detection_margin_param_desc);
 
-  auto align_z_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto align_z_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   align_z_param_desc.description = "This parameter indicates if the Z axis of the tag must be aligned with the one of the camera. See https://visp-doc.inria.fr/doxygen/visp-daily/classvpDetectorAprilTag.html for more information";
   this->declare_parameter<bool>("align_z", false, align_z_param_desc);
 
-  auto display_tag_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto display_tag_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   display_tag_param_desc.description = "This parameter indicates if the detector must display the tag on screen. See https://visp-doc.inria.fr/doxygen/visp-daily/classvpDetectorAprilTag.html for more information";
   this->declare_parameter<bool>("display_tag", false, display_tag_param_desc);
 
@@ -207,17 +214,40 @@ AprilTagTracker::AprilTagTracker(const std::string &node_name)
   //////////////////////////////////////////////////////////////////////
 
   // ---- Subscribing to the different topics
-  auto n = 10;
-  auto qos = rclcpp::QoS(rclcpp::KeepLast(n)).best_effort().durability_volatile();
+  // Only the last image is useful: a deeper queue adds latency when the detection is slower than the camera
+  auto qos = rclcpp::QoS(rclcpp::KeepLast(1)).best_effort().durability_volatile();
+  rclcpp::SubscriptionOptions sub_options;
+  // Zero-copy when the camera publishes from the same component container, still works through the rmw otherwise.
+  // Enabled on this subscription only, not on the whole node: on Humble the intra-process communication is not
+  // compatible with the transient_local publishers of the node
+  sub_options.use_intra_process_comm = rclcpp::IntraProcessSetting::Enable;
   m_rgb_stream_sub = this->create_subscription<sensor_msgs::msg::Image>(
     m_rgb_stream_name, qos,
-    std::bind(&AprilTagTracker::image_callback, this, std::placeholders::_1));
+    std::bind(&AprilTagTracker::image_callback, this, std::placeholders::_1), sub_options);
   RCLCPP_INFO(this->get_logger(), "Subscribed to image topic '%s'", m_rgb_stream_name.c_str());
 
   // ---- Publishing on different topics
   auto qos_tag_info_pub = rclcpp::QoS(rclcpp::KeepLast(5)).best_effort().transient_local();
   std::string tag_info_name = std::string(this->get_name()) + "/tags_info";
   m_tags_info_pub = this->create_publisher<visp_tracker_common::msg::AprilTagDetectionArray>(tag_info_name, qos_tag_info_pub);
+}
+
+AprilTagTracker::AprilTagTracker(const rclcpp::NodeOptions &options)
+  : AprilTagTracker("tracker_apriltag", options) // The name is overridden by the launch file
+{
+  // In a container, nobody calls init(): call it here. Calling the virtual methods is safe since the most derived
+  // object is fully constructed. An exception is reported by the container as a failure to load the component.
+  if (!init()) {
+    throw std::runtime_error("AprilTagTracker initialization failed");
+  }
+  // In a container, nobody polls has_to_quit(): quitting the tracker shuts down the container, which ends the demo
+  m_quit_timer = this->create_wall_timer(std::chrono::milliseconds(100), [this]() {
+    if (has_to_quit()) {
+      RCLCPP_INFO(this->get_logger(), "Quit requested, shutting down the container");
+      m_quit_timer->cancel();
+      rclcpp::shutdown();
+    }
+  });
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -383,7 +413,7 @@ void AprilTagTracker::init_info_strings()
 
 void AprilTagTracker::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr &msg)
 {
-  RCLCPP_INFO(this->get_logger(), "Receive image");
+  RCLCPP_DEBUG(this->get_logger(), "Receive image");
   try {
     bool quit = false;
     {
@@ -479,8 +509,12 @@ void AprilTagTracker::image_callback(const sensor_msgs::msg::Image::ConstSharedP
 #if defined(VISP_HAVE_DISPLAY) && defined(VISP_HAVE_MODULE_GUI)
           if (m_display_initialized && display_frame) {
             if (is_pose_available) {
-              unsigned int thickness = 2;
-              vpDisplay::displayFrame(m_I, c_M_o, m_rgb_cam, 0.1, vpColor::none, thickness);
+              // The "diameter" of the tag is its diagonal, as the diagonal of the bounding box of the model is used
+              // by the MBT and RBT trackers: the frame size follows the frame_size_ratio parameter, and the frame is
+              // never shorter than BaseTracker::s_frame_min_size_px pixels
+              const double tag_diameter = std::sqrt(2.) * tag_size;
+              vpDisplay::displayFrame(m_I, c_M_o, m_rgb_cam, compute_frame_size(tag_diameter, c_M_o), vpColor::none,
+                                      m_frame_thickness);
             }
           }
 #endif
@@ -576,6 +610,9 @@ void AprilTagTracker::image_callback(const sensor_msgs::msg::Image::ConstSharedP
 
 #if defined(VISP_HAVE_DISPLAY) && defined(VISP_HAVE_MODULE_GUI)
     if (m_display_initialized && display_frame) {
+      // 2D features published by other nodes, if any
+      display_overlay_features(m_I);
+
       unsigned int nb_infos = m_info_strings.info_strings.size();
       const unsigned int v_offset = 20;
       for (unsigned int r = 0; r < nb_infos; ++r) {
@@ -624,3 +661,5 @@ void AprilTagTracker::image_callback(const sensor_msgs::msg::Image::ConstSharedP
 //////////////////////////////////////////////////////////////////////
 
 }
+
+RCLCPP_COMPONENTS_REGISTER_NODE(visp_apriltag::AprilTagTracker)

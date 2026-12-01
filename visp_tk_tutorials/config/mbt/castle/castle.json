@@ -1,8 +1,8 @@
 {
   "referenceCameraName": "Color",
+  "model": "package://visp_tk_tutorials/config/mbt/castle/castle.cao",
   "trackers": {
     "Color": {
-      "model": "package://visp_tk_tutorials/config/mbt/box/box.cao",
       "angleAppear": 70.0,
       "angleDisappear": 80.00000000000001,
       "camTref": {
@@ -36,7 +36,7 @@
         "v0": 244.95083618164063
       },
       "clipping": {
-        "far": 10.0,
+        "far": 0.9,
         "flags": [
           "all"
         ],
@@ -53,10 +53,10 @@
           0.5
         ],
         "nMask": 180,
-        "range": 10,
-        "sampleStep": 3.0,
+        "range": 8,
+        "sampleStep": 4.0,
         "thresholdType": "normalized",
-        "threshold": 10.0
+        "threshold": 20.0
       },
       "klt": {
         "blockSize": 3,
@@ -77,6 +77,81 @@
         "edge",
         "klt"
       ],
+      "visibilityTest": {
+        "ogre": false,
+        "scanline": true
+      }
+    },
+    "Depth": {
+      "angleAppear": 70.0,
+      "angleDisappear": 80.0,
+      "camTref": {
+        "cols": 4,
+        "data": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "rows": 4,
+        "type": "vpHomogeneousMatrix"
+      },
+      "camera": {
+        "model": "perspectiveWithoutDistortion",
+        "px": 381.7528076171875,
+        "py": 381.7528076171875,
+        "u0": 323.3261413574219,
+        "v0": 236.82505798339844
+      },
+      "clipping": {
+        "far": 2.0,
+        "flags": [
+          "all"
+        ],
+        "near": 0.01
+      },
+      "dense": {
+        "sampling": {
+          "x": 4,
+          "y": 4
+        }
+      },
+      "normals": {
+        "featureEstimationMethod": "robust",
+        "pcl": {
+          "method": 2,
+          "ransacMaxIter": 200,
+          "ransacThreshold": 0.001
+        },
+        "sampling": {
+          "x": 2,
+          "y": 2
+        }
+      },
+      "type": [
+        "depthDense"
+      ],
+      "display": {
+        "features": true,
+        "projectionError": true
+      },
+      "lod": {
+        "minLineLengthThresholdGeneral": 50.0,
+        "minPolygonAreaThresholdGeneral": 2500.0,
+        "useLod": false
+      },
       "visibilityTest": {
         "ogre": false,
         "scanline": true
