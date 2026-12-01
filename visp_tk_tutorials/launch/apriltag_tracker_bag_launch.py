@@ -107,6 +107,7 @@ def generate_launch_description():
             "play.loop": True,
             "play.disable_keyboard_controls": True,
         }],
+        extra_arguments=[{'use_intra_process_comms': True}]
     )
 
     # END_ROSBAG_PLAYER
