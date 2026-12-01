@@ -44,37 +44,37 @@ BaseTracker::BaseTracker(const std::string &node_name, const bool &does_publish_
   //                        ROS2 PARAMETERS                           //
   //////////////////////////////////////////////////////////////////////
   auto headless_mode_param = rclcpp::Parameter();
-  auto headless_mode_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto headless_mode_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   headless_mode_param_desc.description = "If true, the node will not display anything, expecting that another node takes in charge the GUI.";
   this->declare_parameter("headless_mode", false, headless_mode_param_desc);
   this->get_parameter("headless_mode", headless_mode_param);
   m_is_headless_mode = headless_mode_param.as_bool();
 
   auto display_nb_frames_skipped_param = rclcpp::Parameter();
-  auto display_nb_frames_skipped_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto display_nb_frames_skipped_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   display_nb_frames_skipped_param_desc.description = "This parameter indicates the number of frames skipped during display";
   this->declare_parameter("display_nb_frames_skipped", -1, display_nb_frames_skipped_param_desc);
   this->get_parameter("display_nb_frames_skipped", display_nb_frames_skipped_param);
   m_display_nb_frames_skipped = display_nb_frames_skipped_param.as_int();
 
-  auto frame_size_ratio_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto frame_size_ratio_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   frame_size_ratio_param_desc.description = "Length of the axes of the object frame displayed on the image, as a fraction of the object diameter. The axes are never shorter than 30 pixels.";
   this->declare_parameter("frame_size_ratio", m_frame_size_ratio, frame_size_ratio_param_desc);
   m_frame_size_ratio = this->get_parameter("frame_size_ratio").as_double();
 
-  auto frame_thickness_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto frame_thickness_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   frame_thickness_param_desc.description = "Thickness, in pixels, of the axes of the object frame displayed on the image.";
   this->declare_parameter("frame_thickness", static_cast<int>(m_frame_thickness), frame_thickness_param_desc);
   m_frame_thickness = static_cast<unsigned int>(std::max<int64_t>(1, this->get_parameter("frame_thickness").as_int()));
 
   auto vis_debug_param = rclcpp::Parameter();
-  auto vis_debug_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto vis_debug_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   vis_debug_param_desc.description = "When this parameter is set to true, the node will publish the 3D position of the joints and of the desired 3D position as MarkerArray message.";
   this->declare_parameter("visualization_debug", false, vis_debug_param_desc);
   this->get_parameter("visualization_debug", vis_debug_param);
   m_visualization_debug = vis_debug_param.as_bool();
 
-  auto overlay_features_topics_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto overlay_features_topics_desc = rcl_interfaces::msg::ParameterDescriptor { };
   overlay_features_topics_desc.description = "Topics of 2D features (visp_tracker_common/msg/NamedFeatureArray) published by other nodes, displayed over the image when the headless mode is not active.";
   this->declare_parameter("overlay_features_topics", std::vector<std::string>(), overlay_features_topics_desc);
   const std::vector<std::string> overlay_features_topics = this->get_parameter("overlay_features_topics").as_string_array();
@@ -92,24 +92,24 @@ BaseTracker::BaseTracker(const std::string &node_name, const bool &does_publish_
   }
 
   auto initial_tracking_status_param = rclcpp::Parameter();
-  auto initial_tracking_status_param_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto initial_tracking_status_param_desc = rcl_interfaces::msg::ParameterDescriptor { };
   initial_tracking_status_param_desc.description = "When this parameter is set to true, the node will start with the tracking active.";
   this->declare_parameter("initial_tracking_status", false, initial_tracking_status_param_desc);
   this->get_parameter("initial_tracking_status", initial_tracking_status_param);
   m_has_to_track = initial_tracking_status_param.as_bool();
 
   auto config_file_param = rclcpp::Parameter();
-  auto config_file_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto config_file_desc = rcl_interfaces::msg::ParameterDescriptor { };
   config_file_desc.description = "If set, path to the configuration file to initialize the tracker. package:// will be replaced by the path to the share folder of the corresponding package.";
   this->declare_parameter("config_file", "", config_file_desc);
   this->get_parameter("config_file", config_file_param);
   m_config_file = visp_common::path::path_retriever(config_file_param.as_string());
 
-  auto init_method_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto init_method_desc = rcl_interfaces::msg::ParameterDescriptor { };
   init_method_desc.description = "Set the method to initialize the tracker, if required. Available types are " + getAvailableInitializationMethod();
   this->declare_parameter("init_method", initializationMethodToString(BaseTracker::CLICK), init_method_desc);
 
-  auto init_topic_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto init_topic_desc = rcl_interfaces::msg::ParameterDescriptor { };
   init_topic_desc.description = "If 'init_method' is set to '" + initializationMethodToString(BaseTracker::TOPIC) + "', this parameter must be set to the topic the tracker must use to get the init pose.";
   this->declare_parameter("init_topic", "", init_topic_desc);
 
@@ -117,7 +117,7 @@ BaseTracker::BaseTracker(const std::string &node_name, const bool &does_publish_
 
   // // ---- Parameters related to the publishers / subscribers ----
   auto camera_topic_name_param = rclcpp::Parameter();
-  auto camera_topic_name_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto camera_topic_name_desc = rcl_interfaces::msg::ParameterDescriptor { };
   camera_topic_name_desc.description = "Name of the (reference) color camera topic.";
   this->declare_parameter("rgb_camera_info_topic_name", "", camera_topic_name_desc);
   this->get_parameter("rgb_camera_info_topic_name", camera_topic_name_param);
@@ -128,7 +128,7 @@ BaseTracker::BaseTracker(const std::string &node_name, const bool &does_publish_
   }
 
   auto rgb_image_topic_name_param = rclcpp::Parameter();
-  auto rgb_image_topic_name_desc = rcl_interfaces::msg::ParameterDescriptor {};
+  auto rgb_image_topic_name_desc = rcl_interfaces::msg::ParameterDescriptor { };
   rgb_image_topic_name_desc.description = "Name of the (reference) color image topic.";
   this->declare_parameter("rgb_image_topic_name", "", rgb_image_topic_name_desc);
   this->get_parameter("rgb_image_topic_name", rgb_image_topic_name_param);
@@ -194,7 +194,7 @@ BaseTracker::BaseTracker(const std::string &node_name, const bool &does_publish_
   std::string infostr_topic_name = std::string(this->get_name()) + visp_tracker_common::info_strings_topic_name;
   m_info_strings_pub = this->create_publisher<visp_tracker_common::msg::InfoStrings>(infostr_topic_name, qos_infostr_pub);
 
-  auto qos_poses_pub = rclcpp::QoS(rclcpp::KeepLast(5)).best_effort().transient_local();
+  auto qos_poses_pub = rclcpp::QoS(rclcpp::KeepLast(5)).best_effort().durability_volatile();
   std::string poses_topic_name = std::string(this->get_name()) + visp_tracker_common::pose_topic_name;
   m_poses_pub = this->create_publisher<geometry_msgs::msg::PoseStamped>(poses_topic_name, qos_poses_pub);
 }

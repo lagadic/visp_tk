@@ -124,7 +124,7 @@ bool SequencePlayer::init()
     return false;
   }
 
-  auto qos_poses_pub = rclcpp::QoS(rclcpp::KeepLast(5)).best_effort().transient_local();
+  auto qos_poses_pub = rclcpp::QoS(rclcpp::KeepLast(5)).reliable().durability_volatile();
   m_init_pose_pub = this->create_publisher<geometry_msgs::msg::PoseStamped>(m_init_pose_topic_name.as_string(), qos_poses_pub);
 
   // The images (640x480 RGBA, about 1.2 MB each) are fragmented by DDS: with best_effort, an image is dropped as soon as
